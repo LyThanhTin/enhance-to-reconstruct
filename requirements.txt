@@ -1,0 +1,23 @@
+# Core image processing & numerical computing
+opencv-python>=4.8.0
+numpy>=1.24.0
+scipy>=1.10.0
+
+# Data analysis & configuration
+pandas>=2.0.0
+PyYAML>=6.0
+
+# Visualization
+matplotlib>=3.7.0
+
+# 3D point cloud processing & geometric evaluation (optional for basic image-only runs)
+open3d>=0.18.0
+
+# Image quality metrics (SSIM/PSNR) - also has pure NumPy/OpenCV fallback
+scikit-image>=0.21.0
+
+# Python bindings for COLMAP (built-in CPU SfM fallback if CLI colmap is not in PATH)
+pycolmap>=0.6.0
+
+# Testing
+pytest>=7.4.0

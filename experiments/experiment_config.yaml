@@ -1,0 +1,247 @@
+# =============================================================================
+# Experiment Configuration — Image Preprocessing for Multi-View 3D Reconstruction
+# =============================================================================
+
+project:
+  name: "enhance2reconstruct"
+  seed: 42
+  output_dir: "outputs"
+
+dataset:
+  # Directory containing original multi-view RGB images (70 views prepared from 3RScan)
+  original_dir: "data/original"
+  degraded_dir: "data/degraded"
+  preprocessed_dir: "data/preprocessed"
+  # 3RScan ground-truth geometry & camera poses (poses used ONLY post-hoc for Sim(3) alignment)
+  ground_truth_ply: "data/3rscan/fcf66d7b-622d-291c-86b8-7db96aebcee3/labels.instances.annotated.v2.ply"
+  sequence_zip: "data/3rscan/fcf66d7b-622d-291c-86b8-7db96aebcee3/sequence.zip"
+  # Supported image extensions
+  extensions: [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"]
+  # Optional resizing (null keeps original dimensions; 3RScan frames are 960x540)
+  max_image_size: null
+
+# -----------------------------------------------------------------------------
+# Controlled Degradation Conditions (Stage 2)
+# -----------------------------------------------------------------------------
+degradations:
+  original:
+    type: "none"
+
+  low_contrast:
+    type: "low_contrast"
+    alpha: 0.35          # Contrast compression factor (0 < alpha < 1)
+    beta: 80.0           # Target mean/midpoint shift
+
+  uneven_illumination:
+    type: "uneven_illumination"
+    direction: "horizontal"   # horizontal | vertical | diagonal | radial
+    min_gain: 0.35
+    max_gain: 1.35
+
+  gaussian_noise:
+    type: "gaussian_noise"
+    sigma: 25.0          # Noise std dev in [0, 255] intensity scale
+    seed: 42
+
+  low_contrast_noisy:
+    type: "composite"
+    steps:
+      - type: "low_contrast"
+        alpha: 0.40
+        beta: 75.0
+      - type: "gaussian_noise"
+        sigma: 20.0
+        seed: 42
+
+# -----------------------------------------------------------------------------
+# COLMAP Reconstruction Settings (Stage 4 — held fixed across all conditions)
+# -----------------------------------------------------------------------------
+colmap:
+  executable: "colmap"          # Path to colmap binary/COLMAP.bat, or "colmap" if in PATH
+  use_pycolmap_fallback: true   # Fall back to pycolmap if CLI binary is not found
+  camera_model: "PINHOLE"       # 3RScan RGB frames are rectified pinhole images
+  single_camera: true
+  use_gpu: false
+  matcher: "exhaustive"         # exhaustive | sequential
+  random_seed: 42
+  run_dense_mvs: false          # Set true on GPU (e.g. via colab_runner.ipynb)
+  feature_extractor_args:
+    SiftExtraction.max_image_size: 3200
+    SiftExtraction.max_num_features: 8192
+  mapper_args:
+    Mapper.ba_refine_focal_length: 1
+    Mapper.ba_refine_principal_point: 0
+    Mapper.ba_refine_extra_params: 1
+
+# -----------------------------------------------------------------------------
+# Evaluation Settings (Stage 5)
+# -----------------------------------------------------------------------------
+evaluation:
+  # Distance threshold (in metric meters) for Precision / Recall / Completeness
+  distance_threshold: 0.05
+  icp_max_correspondence_distance: 0.2
+  # RANSAC Umeyama Sim(3) camera-pose alignment validation thresholds (3RScan)
+  alignment_inlier_threshold_m: 0.05
+  alignment_max_mean_residual_m: 0.05
+  alignment_max_mean_rotation_deg: 5.0
+  alignment_max_rotation_deg: 10.0
+  extract_sift_stats: true
+
+# -----------------------------------------------------------------------------
+# Controlled Experiments (Stage 6)
+# -----------------------------------------------------------------------------
+experiments:
+  # Experiment A: Contrast enhancement comparison on low-contrast images (Main)
+  exp_a_contrast_comparison:
+    enabled: true
+    description: "Compare HE, CLAHE, and Gamma Correction on low-contrast inputs."
+    input_condition: "low_contrast"
+    include_clean_reference: true
+    methods:
+      none:
+        steps: []
+      histogram_equalization:
+        steps:
+          - method: "histogram_equalization"
+            color_space: "lab"
+      clahe_default:
+        steps:
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+      gamma_correction:
+        steps:
+          - method: "gamma_correction"
+            gamma: 0.65
+            color_space: "lab"
+
+  # Experiment B: CLAHE parameter analysis (clip_limit x tile_grid_size)
+  exp_b_clahe_params:
+    enabled: true
+    description: "Analyze CLAHE clip limit and tile-grid size on low-contrast inputs."
+    input_condition: "low_contrast"
+    include_clean_reference: false
+    methods:
+      clahe_c1_t4:
+        steps:
+          - method: "clahe"
+            clip_limit: 1.0
+            tile_grid_size: [4, 4]
+            color_space: "lab"
+      clahe_c1_t8:
+        steps:
+          - method: "clahe"
+            clip_limit: 1.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+      clahe_c2_t8:
+        steps:
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+      clahe_c4_t8:
+        steps:
+          - method: "clahe"
+            clip_limit: 4.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+      clahe_c2_t16:
+        steps:
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [16, 16]
+            color_space: "lab"
+      clahe_c4_t16:
+        steps:
+          - method: "clahe"
+            clip_limit: 4.0
+            tile_grid_size: [16, 16]
+            color_space: "lab"
+
+  # Experiment C: Denoising under noisy conditions
+  exp_c_denoising:
+    enabled: true
+    description: "Evaluate Gaussian, Median, and Non-Local Means denoising on noisy inputs."
+    input_condition: "gaussian_noise"
+    include_clean_reference: true
+    methods:
+      none:
+        steps: []
+      gaussian_denoise:
+        steps:
+          - method: "denoising"
+            filter_type: "gaussian"
+            kernel_size: 5
+            sigma: 1.2
+      median_denoise:
+        steps:
+          - method: "denoising"
+            filter_type: "median"
+            kernel_size: 5
+      nlm_denoise:
+        steps:
+          - method: "denoising"
+            filter_type: "nlm"
+            h: 10.0
+            h_color: 10.0
+            template_window_size: 7
+            search_window_size: 21
+
+  # Experiment D: Combined preprocessing (CLAHE + Denoising & order sensitivity)
+  exp_d_combined:
+    enabled: true
+    description: "Compare CLAHE only, denoising only, CLAHE->Denoise, and Denoise->CLAHE on low-contrast noisy inputs."
+    input_condition: "low_contrast_noisy"
+    include_clean_reference: true
+    methods:
+      none:
+        steps: []
+      clahe_only:
+        steps:
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+      denoise_only:
+        steps:
+          - method: "denoising"
+            filter_type: "nlm"
+            h: 10.0
+            h_color: 10.0
+            template_window_size: 7
+            search_window_size: 21
+      clahe_then_denoise:
+        steps:
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+          - method: "denoising"
+            filter_type: "nlm"
+            h: 10.0
+            h_color: 10.0
+            template_window_size: 7
+            search_window_size: 21
+      median_then_clahe:
+        steps:
+          - method: "denoising"
+            filter_type: "median"
+            kernel_size: 5
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"
+      nlm_then_clahe:
+        steps:
+          - method: "denoising"
+            filter_type: "nlm"
+            h: 18.0
+            h_color: 18.0
+            template_window_size: 7
+            search_window_size: 21
+          - method: "clahe"
+            clip_limit: 2.0
+            tile_grid_size: [8, 8]
+            color_space: "lab"

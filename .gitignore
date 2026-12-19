@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Data & experiment outputs (keep folder structure, ignore large media/reconstructions)
+# Raw 3RScan dataset (redistributing raw 3RScan files is not permitted; download from official source)
+data/3rscan/*
+!data/3rscan/.gitkeep
+data/original/*
+!data/original/.gitkeep
+data/degraded/*
+!data/degraded/.gitkeep
+data/preprocessed/*
+!data/preprocessed/.gitkeep
+outputs/*
+!outputs/all_experiments_summary.csv
+!outputs/all_experiments_summary.md
+!outputs/run_environment.json
+*.db
+*.db-shm
+*.db-wal
+*.ply
+*.bin
+
+# External reference projects, local report & temporary zips
+report/
+semantic-3d-reconstruction-current/
+CC13 - 2453252 - Lý Thành Tín - Source Code/
+outputs_dense_mvs/
+*.zip
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

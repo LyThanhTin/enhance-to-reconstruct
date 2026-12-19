@@ -1,0 +1,8 @@
+{
+  "timestamp_utc": "2026-12-10T03:54:46.108297+00:00",
+  "python_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "opencv_version": "5.1.0",
+  "config_path": "D:\\Image Processing & Computer Vision\\enhance2reconstruct\\experiments\\experiment_config.yaml",
+  "skip_colmap": false
+}
